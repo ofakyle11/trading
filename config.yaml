@@ -1,0 +1,74 @@
+# Overrides for bot/config/defaults.yaml (every tunable lives there).
+# Unknown keys are rejected. Changing anything changes the config hash; for the
+# 24-hour test, freeze this file after the tuning run.
+# Partial maps merge into the defaults key by key; lists replace whole.
+#
+# Learning profile: high trade count (~500 opens/h) at small size so the
+# self-learning layer (bot/learn) gathers evidence fast. Risk limits are
+# widened to match the volume; agents still cannot change them.
+
+run:
+  duration_h: 24
+
+account:
+  base_notional_usd: 50         # small trades while learning (default 200)
+
+scan:
+  warmup_scale: 0.2             # scanner warm-ups at 20% (2 to 12 min instead of 10 to 60)
+  rate_preset: volume           # selective | balanced | volume  (trade-count vs edge dial)
+  cooldown_scale: 0.25          # per-coin scanner cooldowns at 25%
+
+aggregator:
+  threshold_initial_bps: 0.0    # start the gate open (default 1.0)
+  threshold_floor_bps: -12      # controller may admit negative-claimed-edge trades to hit the rate
+  horizon_clamp_s: [5, 60]      # short horizons only (default [5, 300])
+  max_hold:
+    max_s: 90                   # default 300
+  controller:
+    setpoint_per_h: 500         # target opens per hour (default 250)
+    deadband_per_h: [450, 550]
+    band_per_h: [400, 600]
+    max_step_bps: 0.5
+    emergency_rate_per_h: 900
+    warmup_s: 180               # fill-in trades allowed after 3 min (default 10)
+  hard_opens_per_60m: 600
+  hard_opens_per_5m: 60
+  coin_opens_per_h: 60
+  rate:
+    global_per_min: 90
+    coin_per_min: 8
+    global_per_s: 10
+  entry_ttl_ms:
+    min: 3000                   # entry orders rest at least 3 s (default 1 s)
+    max: 8000
+  fill_in:
+    enabled: true               # admit tagged half-size trades while below the rate (reported separately)
+    allow_single_confirm: true  # below the rate one confirm signal may open a tagged trade
+    min_e_net_bps: -12          # how far below break-even a fill-in trade may be (default -0.5)
+    below_rate_per_h: 500       # fill-in active while opens/h < 500 (default 100)
+    explore_counter_trend: true # explore trades may test counter-trend setups
+
+execution:
+  explore_taker:
+    enabled: true               # an explore entry not filled passively by its TTL crosses once (guarantees the trade)
+
+risk:                           # widened for the learning profile (humans only)
+  max_positions_normal: 25
+  max_positions_reduced: 12
+  max_same_side: 18
+  global_per_min: 90
+  global_per_h: 3000
+  coin_per_min: 6
+  coin_per_h: 150
+  cooldown_stop_s: 20
+  cooldown_stop_same_side_s: 30
+  cooldown_streak3_s: 60
+  breakers:
+    pnl_day_usd: {soft: -400, hard: -800}
+    drawdown_usd: {soft: -400, soft_clear: -200, hard: -800, halt_s: 1800}
+    equity_floor_usd: 9000
+    loss_streak: {soft: 25, soft_s: 300, hard: 40, halt_s: 120}
+    entry_markout_5s_bps: {soft: -6, hard: -12}   # taker explore entries start ~half a spread behind
+
+llm:
+  enabled: true                 # without ANTHROPIC_API_KEY the Claude agents run in rule mode

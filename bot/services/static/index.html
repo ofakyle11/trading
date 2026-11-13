@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scalper Dashboard</title>
+<style>
+:root{--bg:#0f1115;--panel:#171a21;--line:#262b36;--fg:#e6e8ee;--mute:#8b93a7;--good:#3fb950;--bad:#f85149;--warn:#d29922;--acc:#58a6ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.4 system-ui,Segoe UI,sans-serif}
+header{display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.badge{padding:3px 10px;border-radius:12px;font-weight:600}.NORMAL{background:#12361f;color:var(--good)}.REDUCED{background:#3a2c0b;color:var(--warn)}
+.HALTED,.FLATTEN{background:#3d1214;color:var(--bad)}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;padding:12px 16px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow:auto;max-height:420px}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:0 0 8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;padding:12px 16px 0}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px}.kpi b{display:block;font-size:18px}
+.kpi span{color:var(--mute);font-size:11px}table{width:100%;border-collapse:collapse}td,th{padding:3px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+td:first-child,th:first-child{text-align:left}th{color:var(--mute);font-weight:500}.pos{color:var(--good)}.neg{color:var(--bad)}
+.grid{display:flex;flex-wrap:wrap;gap:4px}.cell{padding:3px 6px;border-radius:4px;font-size:11px}
+.OK,.RUNNING{background:#12361f}.STALE,.FAILED,.DISABLED{background:#3d1214}.WARMING,.DRAINING,.DEGRADED,.STARTING{background:#3a2c0b}
+button{background:#21262d;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}
+canvas{width:100%;height:160px}.mute{color:var(--mute)}
+section.wide{grid-column:1/-1;max-height:none}.lgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.lgrid>div{overflow:auto;max-height:300px}h3{font-size:11px;color:var(--mute);font-weight:500;margin:6px 0 4px}
+.gauge{position:relative;height:14px;background:#21262d;border-radius:7px;overflow:hidden;margin:4px 0}
+.gauge i{position:absolute;left:0;top:0;bottom:0;background:var(--acc)}.gauge s{position:absolute;top:0;bottom:0;width:2px;background:var(--fg)}
+.warm{background:#3a2c0b;color:var(--warn);padding:4px 8px;border-radius:6px;margin-bottom:6px;display:none}
+.notes{white-space:pre-wrap;color:var(--fg)}#lser{height:110px}
+</style></head><body>
+<header><b>Scalper</b><span id="mode" class="badge">?</span><span id="run" class="mute"></span>
+<span class="mute">PAPER TRADING - SIMULATED FILLS</span><span style="flex:1"></span>
+<button onclick="ctl('pause')">Pause</button><button onclick="ctl('resume')">Resume</button>
+<button onclick="ctl('flatten')">Flatten all</button><button onclick="ctl('shutdown')">Shutdown</button></header>
+<div class="kpis" id="kpis"></div>
+<main>
+<section><h2>Equity (liquidation value)</h2><canvas id="eq" width="600" height="160"></canvas></section>
+<section><h2>Strategies</h2><table id="strat"></table></section>
+<section><h2>Open positions</h2><table id="pos"></table></section>
+<section><h2>Recent round trips</h2><table id="rts"></table></section>
+<section><h2>Market data</h2><div class="grid" id="md"></div></section>
+<section><h2>Agents</h2><div class="grid" id="agents"></div></section>
+<section><h2>Incidents</h2><table id="inc"></table></section>
+<section class="wide"><h2>Learning</h2><div class="warm" id="lwarm"></div><div class="lgrid">
+<div><h3>Trade rate vs target</h3><div id="lrate" class="mute"></div><div class="gauge"><i id="lbar"></i><s id="lmark"></s></div>
+<table id="lpe"></table><h3>Net bps / trade by hour (blue proven, amber exploration)</h3><canvas id="lser" width="360" height="110"></canvas></div>
+<div><h3>Best cells (edge book)</h3><table id="ltop"></table><h3>Worst cells</h3><table id="lbot"></table></div>
+<div><h3>Champions and challengers (variant lab)</h3><table id="lboard"></table><h3>Recent promotions</h3><table id="lprom"></table></div>
+<div><h3>Skills library</h3><table id="lskill"></table><h3>Recent changes</h3><table id="lchg"></table></div>
+<div><h3>Strategist notes</h3><div id="lnotes" class="notes mute"></div></div>
+</div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);const f=(x,d=2)=>x==null?'–':Number(x).toFixed(d);
+const cls=x=>x==null?'':(x>=0?'pos':'neg');
+async function j(p){const r=await fetch(p);return r.json()}
+async function ctl(a){const t=prompt('Control token (printed in the log / dashboard_token.txt):');if(!t)return;
+ if(!confirm(a.toUpperCase()+'?'))return;const r=await fetch('/api/control/'+a,{method:'POST',headers:{'x-dashboard-token':t}});alert(JSON.stringify(await r.json()))}
+function tbl(el,head,rows){el.innerHTML='<tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')}
+function draw(pts){const c=$('eq'),x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);if(pts.length<2)return;
+ const ys=pts.map(p=>p[1]),lo=Math.min(...ys),hi=Math.max(...ys),r=hi-lo||1;x.strokeStyle='#58a6ff';x.lineWidth=1.5;x.beginPath();
+ pts.forEach((p,i)=>{const X=i/(pts.length-1)*c.width,Y=c.height-6-(p[1]-lo)/r*(c.height-12);i?x.lineTo(X,Y):x.moveTo(X,Y)});x.stroke();
+ x.fillStyle='#8b93a7';x.fillText('$'+hi.toFixed(2),4,12);x.fillText('$'+lo.toFixed(2),4,c.height-4)}
+async function tick(){try{
+ const s=await j('/api/summary');$('mode').textContent=s.mode;$('mode').className='badge '+s.mode;
+ $('run').textContent=`${s.run_id} · session ${s.session} · ${f(s.elapsed_h,2)} h · cfg ${s.config_hash}`;
+ const k=[['Equity (liq)','$'+f(s.equity_liq)],['Net PnL','$'+f(s.net_pnl),cls(s.net_pnl)],['Trades last hour',s.rt_last_hour+' (band 100-500)'],
+ ['Net bps / trade (1h)',f(s.net_bps_last_hour),cls(s.net_bps_last_hour)],['Win rate (1h)',s.win_rate_last_hour==null?'–':f(s.win_rate_last_hour*100,0)+'%'],
+ ['Fees','$'+f(s.fees)],['Maker exits (1h)',s.maker_exit_share==null?'–':f(s.maker_exit_share*100,0)+'%'],['Leverage',f(s.leverage)+'x'],
+ ['Threshold','θ '+f(s.theta_bps)+' bps'],['Loop lag p99',f(s.loop_lag_p99_ms,1)+' ms'],['Positions / orders',s.open_positions+' / '+s.open_orders],
+ ['LLM spend','$'+f(s.llm_spent_usd,3)]];
+ $('kpis').innerHTML=k.map(([a,b,c])=>`<div class="kpi"><span>${a}</span><b class="${c||''}">${b}</b></div>`).join('');
+ draw(await j('/api/equity'));
+ tbl($('strat'),['Strategy','Signals','Trades','Net bps','Net $','Weight'],(await j('/api/strategies')).map(r=>[r.strategy,r.signals,f(r.weighted_trades,1),`<span class="${cls(r.net_bps)}">${f(r.net_bps)}</span>`,f(r.net_usd),f(r.weight)]));
+ tbl($('pos'),['Coin','Side','Qty','Entry','uPnL bps','Stage'],(await j('/api/positions')).map(p=>[p.coin,p.side>0?'long':'short',f(p.qty,4),f(p.entry_vwap,5),`<span class="${cls(p.upnl_bps)}">${f(p.upnl_bps)}</span>`,p.exit_stage]));
+ tbl($('rts'),['Coin','Side','Hold s','Net bps','Net $','Exit','Liq','Fam'],(await j('/api/roundtrips')).map(r=>[r.coin+(r.explore?'*':''),r.side>0?'L':'S',f(r.hold_s,0),`<span class="${cls(r.net_bps)}">${f(r.net_bps)}</span>`,f(r.net_usd,3),r.exit_reason,r.entry_liquidity[0]+'/'+r.exit_liquidity[0],r.dominant_family]));
+ $('md').innerHTML=(await j('/api/md')).map(m=>`<span class="cell ${m.status}" title="spread ${m.spread_bps} bps, sig60 ${m.sig60}">${m.coin} ${f(m.spread_bps,1)}</span>`).join('');
+ $('agents').innerHTML=(await j('/api/agents')).map(a=>`<span class="cell ${a.state}" title="errors ${a.errors}, restarts ${a.restarts}, p99 ${a.p99_ms} ms">${a.agent}</span>`).join('');
+ tbl($('inc'),['Time','Kind','Source','Reason'],(await j('/api/incidents')).map(i=>[new Date(i.ts).toLocaleTimeString(),i.kind,i.source,i.reason]));
+}catch(e){console.log(e)}}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fv=v=>v==null?'–':typeof v==='number'?(Number.isInteger(v)?String(v):v.toFixed(2)):typeof v==='object'?JSON.stringify(v):String(v);
+function otbl(el,rows,pref,empty){rows=Array.isArray(rows)?rows.filter(r=>r&&typeof r==='object'):[];
+ if(!rows.length){el.innerHTML=`<tr><td class="mute">${esc(empty||'no data yet')}</td></tr>`;return}
+ const keys=Object.keys(rows[0]);let cols=pref.filter(k=>keys.includes(k));if(!cols.length)cols=keys.slice(0,7);
+ el.innerHTML='<tr>'+cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr>'+rows.map(r=>{const b=r.variant==='live'||r.variant_id==='live'||r.champion===true;
+  return '<tr>'+cols.map(c=>{const v=r[c],t=fv(v),s=t.length>60?t.slice(0,57)+'…':t,k=typeof v==='number'&&/bps|mean|net|^t$/.test(c)?cls(v):'';
+   return `<td class="${k}" title="${esc(t)}">${b?'<b>'+esc(s)+'</b>':esc(s)}</td>`}).join('')+'</tr>'}).join('')}
+function series(h){const c=$('lser'),x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);x.fillStyle='#8b93a7';
+ if(!h.length){x.fillText('no closed trades yet',4,12);return}
+ const vs=h.flatMap(p=>[p.proven_bps,p.explore_bps]).filter(v=>v!=null).concat([0]),lo=Math.min(...vs),hi=Math.max(...vs),r=hi-lo||1;
+ const X=i=>h.length<2?c.width/2:i/(h.length-1)*c.width,Y=v=>c.height-6-(v-lo)/r*(c.height-12);
+ x.strokeStyle='#262b36';x.beginPath();x.moveTo(0,Y(0));x.lineTo(c.width,Y(0));x.stroke();
+ for(const [k,col] of [['proven_bps','#58a6ff'],['explore_bps','#d29922']]){x.strokeStyle=x.fillStyle=col;x.lineWidth=1.5;x.beginPath();let on=false;
+  h.forEach((p,i)=>{const v=p[k];if(v==null){on=false;return}on?x.lineTo(X(i),Y(v)):x.moveTo(X(i),Y(v));on=true;x.fillRect(X(i)-1.5,Y(v)-1.5,3,3)});x.stroke()}
+ x.fillStyle='#8b93a7';x.fillText(f(hi)+' bps',4,12);x.fillText(f(lo)+' bps',4,c.height-4)}
+const chg=cs=>(cs||[]).map(c=>({time:c.ts?new Date(c.ts).toLocaleTimeString():'–',source:c.source,kind:c.kind,subject:c.subject,after:c.after}));
+async function learn(){try{const L=await j('/api/learning'),sv=L.services||{};
+ const w=L.warming,wb=$('lwarm');if(w&&w.total&&!w.ready){wb.style.display='block';
+  wb.textContent=`Warming up: no scanner is ready yet (first in ${Math.floor(w.next_ready_s/60)}m ${w.next_ready_s%60}s, all in ${Math.ceil(w.all_ready_s/60)}m)`}else wb.style.display='none';
+ const tg=L.target_per_h||500,mx=tg*1.5,rt=L.rate_per_h;$('lbar').style.width=(rt==null?0:Math.min(rt/mx,1)*100)+'%';$('lmark').style.left=(tg/mx*100)+'%';
+ $('lbar').style.background=rt!=null&&Math.abs(rt-tg)<=0.2*tg?'var(--good)':'var(--acc)';
+ $('lrate').textContent=`${rt==null?'–':f(rt,0)} / h  vs target ${f(tg,0)}  ·  ${L.trades_1h} closed last hour  ·  exploration ${L.explore_share_1h==null?'–':f(L.explore_share_1h*100,0)+'%'}`;
+ tbl($('lpe'),['Last hour','Trades','Net bps / trade'],[['Proven',L.n_proven_1h,`<span class="${cls(L.proven_bps_1h)}">${f(L.proven_bps_1h)}</span>`],
+  ['Exploration',L.n_explore_1h,`<span class="${cls(L.explore_bps_1h)}">${f(L.explore_bps_1h)}</span>`]]);
+ series(L.hourly||[]);
+ const cp=['cell','mean','mean_bps','sd','sd_bps','n_eff','n','p_positive'],eb=sv.edgebook?'no cells yet':'edge book not running';
+ otbl($('ltop'),L.top_cells,cp,eb);otbl($('lbot'),L.bottom_cells,cp,eb);
+ const lb=sv.lab?'no variants yet':'variant lab not running';
+ otbl($('lboard'),L.leaderboard,['scanner','strategy','variant','variant_id','champion','n','mean','mean_bps','net_bps','t','p','p_value','status'],lb);
+ otbl($('lprom'),chg(L.promotions),['time','source','kind','subject','after'],'no promotions yet');
+ otbl($('lskill'),L.skills,['name','id','strategy','family','source','status','n','mean','mean_bps','net_bps','live'],lb);
+ otbl($('lchg'),chg(L.changes),['time','source','kind','subject','after'],sv.brain?'no changes yet':'brain not attached');
+ const n=L.strategist_notes,nt=n==null?null:typeof n==='string'?n:(n.notes||n.text||JSON.stringify(n));
+ $('lnotes').textContent=nt||(sv.brain?'No strategist notes yet.':'Brain not attached; no strategist notes.');
+ if(n&&typeof n==='object'&&n.ts)$('lnotes').textContent+='\n('+new Date(n.ts).toLocaleString()+')';
+}catch(e){console.log(e)}}
+tick();setInterval(tick,2000);learn();setInterval(learn,5000);
+</script></body></html>

@@ -1,0 +1,493 @@
+﻿# Every tunable in the system. config.yaml at the project root overrides any of
+# these; unknown keys are rejected. Numbers are starting defaults to be tuned on
+# paper data, not measured facts.
+
+run:
+  mode: paper                     # paper | replay
+  duration_h: 24                  # 0 = until stopped
+  data_dir: "${USERPROFILE}\\TradingBotData"
+  reports_dir: "reports"          # relative to the project root
+  resume: true
+
+account:
+  initial_capital_usd: 10000
+  base_notional_usd: 200
+  max_total_leverage: 3.0
+
+fees:                              # frozen; no agent can change these
+  maker_bps: 1.5
+  taker_bps: 4.5
+
+clock:
+  skew_ms: 0
+
+bus:
+  default_maxsize: 4096
+  broker_md_maxsize: 50000
+  recorder_maxsize: 100000
+  scanner_trade_maxsize: 8192
+
+scan:
+  warmup_scale: 1.0
+  quantum_ms: 100
+  slice_ms: 4
+  slice_evals: 64
+  max_eval_ms: 2.0
+  lag_l1_ms: 50
+  lag_l2_ms: 150
+  lag_l3_ms: 500
+  rate_preset: selective          # selective | balanced | volume
+  presets:
+    selective: {z_mult: 1.00, min_edge_primary: 4.0}
+    balanced:  {z_mult: 0.85, min_edge_primary: 3.0}
+    volume:    {z_mult: 0.70, min_edge_primary: 2.0}
+  min_edge_taker: 9.0
+  edge_prior_n: 50
+  demote_min_n: 40
+  demote_t: -1.5
+  demote_s: 1800
+  coin_min_gap_ms: 2000
+  cooldown_scale: 1.0             # multiplies every scanner's per-coin cooldown
+  disabled: []                    # scanner names to switch off
+  params:                         # per-scanner overrides: {ScannerName: {param: value}}
+    __open__: true
+
+logging:
+  level: INFO
+  console: true
+  file_max_mb: 50
+  file_backups: 10
+  rate_limit_s: 10
+
+universe:
+  size: 25
+  candidates: 45
+  refresh_min: 30
+  evict_check_s: 60
+  always_include: [BTC, ETH, SOL]
+  exclude: []
+  exclude_hip3: true
+  min_day_ntl_vlm_usd: 4000000
+  min_oi_usd: 5000000
+  min_max_leverage: 10
+  max_spread_bps: 3.0
+  max_tick_bps: 1.0
+  min_top_depth_usd: 0              # HL top levels are routinely < $500; depth within 10 bps is the real test
+  min_depth10bps_usd: 15000        # 75x the $200 order
+  min_history_days: 7
+  samples: 3
+  sample_gap_s: 20
+  weights: {volume: 0.35, spread: 0.20, depth: 0.20, tick: 0.10, vol_cost: 0.15}
+  incumbent_bonus: 0.05
+  max_swaps_per_refresh: 3
+  evict_spread_bps: 8.0
+  evict_stale_s: 60
+  drain_timeout_s: 330
+
+md:
+  ws_url: "wss://api.hyperliquid.xyz/ws"
+  rest_url: "https://api.hyperliquid.xyz/info"
+  hot_sockets: 2
+  full_book_on_ws: true           # 20-level book on the slow socket; falls back to REST polling if refused
+  full_book_rest_poll_s: 5
+  trade_side_buy_code: "B"
+  ping_s: 20
+  pong_timeout_s: 10
+  sub_ack_timeout_s: 5
+  sub_rate_per_s: 20
+  reconnect_base_s: 0.5
+  reconnect_max_s: 15
+  max_new_conn_per_min: 20
+  rest_weight_per_min: 900
+  rest_burst: 600
+  http_timeout_s: 5
+  stale_book_ms: 3000
+  stale_global_frac: 0.30
+  warmup_candles: 300
+  candle_close_grace_ms: 1500
+  recon_tolerance: 0.01
+  state:
+    bbo_ring: 4096
+    trade_ring: 8192
+    sec_bars: 900
+    mid_1s: 3600
+    candles_1m: 720
+    ctx_ring: 720
+    ref_ring: 4096
+  capture: {enabled: true, rotate_min: 60, max_gb: 5}
+
+reference:                        # Binance USD-M futures public data
+  enabled: true
+  ws_base: "wss://fstream.binance.com"
+  rest_base: "https://fapi.binance.com"
+  conflate_ms: 100
+  stale_ms: 500
+  symbol_map:
+    __open__: true
+    kPEPE: 1000PEPEUSDT
+    kBONK: 1000BONKUSDT
+    kSHIB: 1000SHIBUSDT
+    kFLOKI: 1000FLOKIUSDT
+  default_suffix: USDT
+
+derivatives:
+  ctx_poll_s: 15
+  predicted_poll_s: 60
+  funding_hist_hours: 72
+  ws_ctx_fallback_age_s: 10
+
+broker:
+  latency:
+    median_ms: 400
+    sigma: 0.55                   # lognormal shape; p95 ~ 1000 ms
+    cap_ms: 1500
+    late_event_grace_ms: 300
+    seed: 12345
+  passive:
+    anchor_timeout_ms: 1500
+    through_ticks: 1
+    impact_frac: 0.20
+  pessimistic: {queue_mult: 2.0, through_ticks: 2, extra_latency_ms: 400}
+  taker:
+    depth_haircut: 0.5
+    extra_ticks: 1
+    widen_extra_ticks: 1
+    default_max_slippage_bps: 50
+    flatten_max_slippage_bps: 100
+  limits:
+    min_notional_usd: 10
+    max_open_orders: 200
+    max_open_orders_per_coin: 10
+    max_orders_per_s: 20
+    price_band_frac: 0.2
+  address_budget_start: 10000
+  funding_enabled: true
+  markout_horizons_s: [1, 5, 30, 60, 300]
+  markout_max_book_age_ms: 3000
+  invariant_check_s: 1
+
+risk:                              # frozen at start; humans change these, agents cannot
+  max_intent_age_ms: 300
+  stale_bbo_ms: 1500
+  stale_book_ms: 3000
+  stale_ctx_s: 120
+  funding_block_all_s: 5
+  funding_pre_s: 60
+  funding_post_s: 10
+  funding_min_abs_bps_h: 0.3
+  price_sanity_bps: 10
+  spread_max_bps: 3.0
+  spread_median_mult: 2.5
+  spread_max_frac_of_tp: 0.25
+  vol_max_sigma_1m_bps: 35
+  vol_max_ratio: 3.0
+  hv_block_conf: 0.8
+  depth_window_bps: 10
+  depth_min_mult: 10
+  coin_cap_usd: 400
+  max_positions_normal: 12
+  max_positions_reduced: 6
+  max_same_side: 8
+  max_gross_usd: 4000
+  max_net_usd: 1600
+  max_beta_net_usd: 1600
+  beta_clamp: [0.3, 2.5]
+  min_scaled_notional_usd: 50
+  min_e_net_bps: 0.25
+  cooldown_any_s: 3
+  cooldown_time_s: 10
+  cooldown_stop_s: 60
+  cooldown_stop_same_side_s: 120
+  cooldown_streak3_s: 600
+  coin_per_min: 3
+  coin_per_h: 40
+  global_per_min: 30
+  global_per_h: 500
+  reduced_size_mult: 0.5
+  reduced_threshold_addon_bps: 0.5
+  reduced_min_dwell_s: 300
+  breakers:
+    pnl_15m_usd: {soft: -15, soft_clear: -7.5, hard: -30, halt_s: 900}
+    pnl_day_usd: {soft: -100, hard: -250}
+    drawdown_usd: {soft: -75, soft_clear: -40, hard: -150, halt_s: 1800}
+    equity_floor_usd: 9700
+    loss_streak: {soft: 10, soft_s: 600, hard: 15, halt_s: 300}
+    fill_ratio: {window: 50, min_n: 30, low: 0.10, high: 0.95, hard_low: 0.03, halt_s: 300}
+    entry_markout_5s_bps: {window: 50, min_n: 30, soft: -3, hard: -6, halt_s: 300}
+    taker_slip_bps: {window: 20, soft: 5, hard: 10, hard_single: 25, halt_s: 300}
+    reject_ratio: {window: 50, min_n: 20, soft: 0.30, hard: 0.60, halt_s: 300}
+    stale_frac: {soft: 0.15, hard: 0.30}
+    loop_lag_ms: {soft: 250, hard: 1000}
+    recon_flatten_after_s: 30
+  flatten_post_halt_s: 300
+  heartbeat_s: 1
+  consumer_stale_s: 3
+
+aggregator:
+  eval_interval_ms: 250
+  ttl_clamp_ms: [250, 60000]
+  horizon_clamp_s: [5, 300]
+  decay_base: 0.25
+  edge_cap_bps: 15
+  kappa_default: 0.6
+  kappa_weight_clamp: [0.1, 2.0]
+  strength_window: 500
+  strength_min_samples: 50
+  intra_family_coeff: [1.0, 0.35, 0.15]
+  cross_family_coeff: [1.0, 0.6, 0.4, 0.25, 0.25, 0.25]
+  gross_cap_bps: 20
+  plausibility_sigma_mult: 1.5
+  agreement_min: 0.40
+  conflict_cooldown_ms: 2000
+  micro_veto_quantile: 0.8
+  confirm_pair_window_ms: 2000
+  news_k: 0.25
+  news_block_at: -0.6
+  trend_k: 0.20
+  trend_block_at: -0.8
+  crowd_with_mult: 0.75
+  crowd_contra_mult: 1.2
+  crowd_min: 0.6
+  context_clamp: [0.4, 1.5]
+  prior_as_extra_bps: 0.5
+  prior_taker_exit_share: 0.35
+  prior_slip_bps: 0.3
+  pi_half_life_trades: 50
+  threshold_initial_bps: 1.0
+  threshold_floor_bps: 0.25
+  threshold_max_bps: 6.0
+  controller:
+    interval_s: 30
+    setpoint_per_h: 250
+    band_per_h: [100, 500]
+    deadband_per_h: [150, 400]
+    kp: 0.5
+    ki: 0.08
+    max_step_bps: 0.25
+    emergency_rate_per_h: 750
+    emergency_step_bps: 0.5
+    emergency_min_gap_s: 60
+    floor_flag_after_updates: 5
+    warmup_s: 600
+    min_candidates_10m: 10
+  hard_opens_per_60m: 500
+  hard_opens_per_5m: 50
+  coin_opens_per_h: 40
+  fairness: {window_s: 1800, min_total: 30, share_threshold: 0.10, slope_bps: 1.0, max_bps: 1.5}
+  fill_in: {enabled: true, allow_single_confirm: false, explore_counter_trend: false, min_e_net_bps: -0.5, size_mult: 0.5, below_rate_per_h: 100}
+  sizing: {conviction: [0.75, 1.5], conviction_slope: 0.125, vol: [0.5, 1.25], notional_usd: [50, 400]}
+  tp: {sigma_mult: 1.0, edge_mult: 1.4, min_bps: 4.5, max_bps: 40}
+  sl: {sigma_mult: 1.2, min_bps: 6.0, spread_mult: 2.0, spread_add_bps: 3.0, max_bps: 40}
+  max_hold: {horizon_mult: 1.5, min_s: 10, max_s: 300}
+  entry_ttl_ms: {per_horizon_s: 250, min: 1000, max: 8000}
+  taker: {extra_bps: 1.5, max_horizon_s: 30, max_spread_bps: 1.5, families: [MICRO, SWEEP, XASSET, MOMO]}
+  rate: {coin_min_gap_ms: 1500, coin_per_min: 4, global_per_min: 20, global_per_s: 6}
+  score_interval_ms: 250
+
+execution:
+  decision_max_age_ms: 500
+  ack_timeout_ms: 2500             # > broker latency cap
+  lean_improve_min: -0.3
+  lean_back_max: -0.5
+  lean_holdoff_max: -0.8
+  holdoff_ms: 500
+  improve_max_tick_frac_of_edge: 0.35
+  back_as_extra_bps: 1.0
+  reprice_min_interval_ms: 400
+  reprice_max_count: 3
+  max_chase: {frac_of_e_net: 0.5, min: 0.5, max: 3.0}
+  prefill_invalidation_frac_of_sl: 0.5
+  decay_cancel_hysteresis_bps: 1.5
+  ref_pull_frac_of_sl: 0.5
+  allow_taker_entry: true
+  explore_taker: {enabled: false, max_spread_bps: 3.0}   # explore entry that misses passively crosses once at TTL
+  taker: {immediate_horizon_s: 15, immediate_extra_bps: 3.0, runaway_ms: 500, max_touch_frac: 0.20, max_share_1h: 0.10}
+  rate: {coin_actions_per_10s: 20, global_per_s: 20, global_per_min: 600}
+  dust_notional_usd: 10
+  stats: {forget: 0.99, shrink_k: 20, markout_half_life_fills: 50, slip_half_life: 20, publish_s: 10, regret_horizon_s: 5}
+  priors:
+    JOIN: {a: 2, b: 2, mk5: -0.5}
+    IMPROVE: {a: 3, b: 2, mk5: 0.0}
+    BACK1: {a: 2, b: 2, mk5: 0.3}
+    markout_pseudo_n: 10
+
+position:
+  resize_sigma_change: 0.25
+  stop: {debounce_ms: 150, debounce_updates: 2, immediate_breach_bps: 2.0, ioc_caps_bps: [15, 40, 100], retry_ms: 300}
+  stage1: {mfe_frac_tp: 0.5, sl_frac: 0.5}
+  stage2: {mfe_frac_tp: 0.8, trail_sl_frac: 0.5, trail_extra_ticks: 2}
+  stage3: {mfe_bps: 9.5, lock_bps: 6.5}
+  tp_decay: {start_frac_hold: 0.5, floor_bps: 3.5, reprice_min_s: 2}
+  reversal: {min_opposing_gross_bps: 3.0, persist_ms: 500, min_age_s: 2, support_lost_age_s: 5}
+  ladder:
+    TIME: {passive_s: 3, improve_s: 2}
+    REVERSAL: {passive_s: 2, improve_s: 1}
+    NEWS: {passive_s: 3, improve_s: 2}
+    FLATTEN: {passive_s: 0, improve_s: 1}
+    passive_reprice_ms: 500
+    passive_max_reprices: 3
+    taker_caps_bps: [10, 25, 100]
+    taker_retry_ms: 300
+  news_halt: {max_remaining_s: 30, sl_frac: 0.75}
+  risk_halt_max_remaining_s: 60
+  cascade_max_remaining_s: 30
+  recon: {interval_s: 2, clean_passes: 2, orphan_sl_bps: 15, mismatch_trip_count_60s: 3}
+  publish_s: 1
+
+performance:
+  interval_s: 900
+  half_life_s: 7200
+  report_interval_s: 3600
+  prior: {n0: 50, sigma_floor_bps: 8, family_pool: 0.5, family_pool_clamp_bps: 1.0}
+  weight: {min: 0.25, max: 1.75, gain: 0.3, max_step: 0.10, dead_band: 0.05, turnover_cap: 0.6}
+  kappa: {min: 0.25, max: 1.25, min_signals: 200, prior_n: 300, prior: 0.6, max_step: 0.10}
+  size_mult: {min: 0.5, max: 1.25}
+  bench:
+    min_n: 40
+    p_pos_max: 0.10
+    bh_q: 0.10
+    duration_s: 3600
+    max_duration_s: 28800
+    max_benched: 6
+    probation: {weight: 0.5, size_mult: 0.5, trades: 30, fail_p_pos: 0.20}
+  coin: {addon_step_up: 0.5, addon_step_down: 0.25, addon_max: 2.0, up_min_n: 30, up_p_pos: 0.20, down_p_pos: 0.40, bench_min_n: 40, bench_p_pos: 0.05, bench_s: 3600}
+  freeze: {min_new_trades: 20, warmup_s: 1800}
+  llm_bounds: {weight_nudge: 0.15, weight_nudge_sum: 0.6, weight_min_n: 30, oppose_z: 1.5, size_nudge: 0.10, size_min_n: 60, bench_min_n: 30, bench_p_pos: 0.25, unbench_min_s: 1800, unbench_min_signals: 60, coin_nudge: [-0.25, 0.5], coin_min_n: 20, commentary_max_chars: 1500}
+
+intel:
+  headline:
+    treenews_url: "https://news.treeofalpha.com/api/news?limit=20"
+    treenews_enabled: true
+    treenews_poll_s: 2
+    rss_poll_s: 60
+    rss_feeds:
+      coindesk: "https://www.coindesk.com/arc/outboundfeeds/rss/"
+      cointelegraph: "https://cointelegraph.com/rss"
+      theblock: "https://www.theblock.co/rss.xml"
+      decrypt: "https://decrypt.co/feed"
+      bitcoinmagazine: "https://bitcoinmagazine.com/feed"
+      cryptoslate: "https://cryptoslate.com/feed/"
+      thedefiant: "https://thedefiant.io/api/feed"
+  listings:
+    poll_s: 7
+    hl_meta_poll_s: 10
+    binance_url: "https://www.binance.com/bapi/composite/v1/public/cms/article/list/query?type=1&catalogId={cat}&pageNo=1&pageSize=10"
+    binance_catalogs: [48, 161]
+    okx_url: "https://www.okx.com/api/v5/support/announcements?annType=announcements-new-listings"
+    bybit_url: "https://api.bybit.com/v5/announcements/index?locale=en-US&type={t}&limit=20"
+    bybit_types: [new_crypto, delistings]
+    upbit_url: "https://api-manager.upbit.com/api/v1/announcements?os=web&page=1&per_page=20&category=trade"
+    coinbase_products_url: "https://api.exchange.coinbase.com/products"
+    coinbase_poll_s: 60
+    sources: [binance, okx, bybit, upbit, coinbase, hyperliquid]
+  whale:
+    min_usd: 250000
+    vol_mult: 5
+    cluster_window_s: 5
+  xfeed:
+    backend: official             # official | twitterapi_io
+    monthly_cap_usd: 250
+    accounts_file: "bot/intel/x_accounts.yaml"
+  calendar:
+    ff_url: "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
+    poll_s: 3600
+    pre_s: 60
+    post_s: 120
+    countries: [USD]
+    impact: [High]
+    fomc_dates: ["2026-12-09", "2027-01-27", "2027-03-17", "2027-04-28", "2027-06-09", "2027-07-28", "2027-09-15", "2027-10-27", "2027-12-08"]
+    fomc_time_et: "14:00"
+  sentiment:
+    title_max_chars: 300
+    body_max_chars: 600
+    max_item_age_s: 3600
+    dedup: {lru_size: 5000, exact_ttl_s: 21600, near_window_s: 1800, jaccard_min: 0.60}
+    linker: {min_link_score: 0.5, context_window_tokens: 6}
+    batch: {max_items: 8, max_wait_ms: 2000, max_concurrency: 2, queue_max: 200}
+    rate: {calls_per_min: 30, calls_per_day: 2000}
+    source_weight: {listings: 1.0, news: 0.8, whale: 0.6, x: 0.5, calendar: 1.0}
+    max_event_contribution: 0.6
+    per_source_cap: 0.8
+    corroboration_boost: 0.10
+    corroboration_max: 3
+    drop_below: 0.01
+    drop_after_half_lives: 6
+    heartbeat_s: 5
+    halt:
+      provisional_s: 20
+      coin: {min_conf: 0.6, min_mag: 0.6, cat_min_conf: 0.5, dur_frac: 0.5, min_s: 120, max_s: 900}
+      coin_flatten: {min_mag: 0.8, min_conf: 0.7}
+      global: {min_mag: 0.7, min_conf: 0.6, dur_frac: 0.25, min_s: 180, max_s: 600}
+      global_flatten: {min_mag: 0.9, min_conf: 0.75, post_halt_s: 300}
+      multi_coin_count: 5
+      multi_coin_halt_s: 300
+      x_only_max_s: 180
+      corroboration_window_s: 120
+      global_budget_s_per_hour: 1200
+      coin_budget_s_per_3h: 1800
+  regime:
+    baseline_interval_s: 30
+    llm_interval_s: 300
+    overlay_ttl_s: 600
+    warmup_candles: 60
+    shock: {jump_z: 4, n_coins: 5, mkt_vol_ratio: 2.0, min_gap_s: 60, max_per_hour: 12, max_per_day: 100}
+
+llm:
+  enabled: true
+  api_url: "https://api.anthropic.com/v1/messages"
+  api_version: "2023-06-01"
+  haiku_model: claude-haiku-5-5
+  sonnet_model: claude-sonnet-5-5
+  hard_cap_usd_24h: 20.0          # total daily cap across all agents
+  agent_caps_usd: {sentiment: 2.0, regime: 10.0, performance: 5.0, strategist: 3.0}
+  degrade_at_fraction: 0.8
+  prices_per_mtok:                # USD per million tokens; confirm against the current pricing page
+    claude-haiku-5-5:  {input: 0.10, output: 0.50, cache_read_mult: 0.1, cache_write_mult: 2.0}
+    claude-sonnet-5-5: {input: 2.00, output: 10.00, cache_read_mult: 0.1, cache_write_mult: 2.0}
+  timeouts_s: {sentiment: 6, regime: 45, performance: 60, strategist: 90}
+  max_tokens: {sentiment: 2000, regime: 6000, performance: 8000, strategist: 8000}
+  circuit: {failures_to_open: 3, open_s: 60}
+
+learn:                            # self-learning layer; never touches risk limits, breakers, fees or the fill model
+  enabled: true
+  brain_file: brain.sqlite        # under run.data_dir
+  save_s: 60
+  edge: {half_life_s: 21600, prior_n: 30, prior_kappa: 0.6, cap_bps: 20, min_sd_bps: 6, trade_half_life_s: 21600}
+  allocator:
+    thompson: true
+    ladder: [[0.8, 100, 100], [0.9, 300, 200]]   # [p_positive, n, usd]
+    demote_window: 100
+  lab: {enabled: true, challengers: 3, cycle_s: 1800, min_n: 150, p_value: 0.05, max_promotions: 3, perturb_scale: 0.2, cost_bps: 4.0, rollback_n: 100, rollback_t: -2.0, lag_skip_ms: 40, max_rules_shadow: 12, max_rules_live: 10}
+  exits: {enabled: true, min_n: 50}
+  strategist: {enabled: true, interval_s: 14400, first_after_s: 1800, max_rules: 5, max_variants: 8}
+
+recorder:
+  flush_ms: 250
+  flush_rows: 1000
+  critical_flush_ms: 50
+  equity_snapshot_s: 5
+  retention_runs: 10
+
+supervisor:
+  heartbeat_miss_s: 15
+  progress_stale_s: 30
+  restart_backoff_s: [1, 2, 4, 8, 16, 30, 60]
+  max_restarts: 5
+  restart_window_s: 600
+  loop_block_dump_s: 10
+  loop_block_exit_s: 60
+  global_stale_s: 5
+  resume_after_healthy_s: 30
+  flatten_attempts: 3
+  flatten_wait_s: 5
+  shutdown_flatten: true
+  disk_min_gb: 2
+
+dashboard:
+  enabled: true
+  host: 127.0.0.1
+  port: 8787
+
+reports:
+  hourly: true
+  bootstrap_resamples: 1000

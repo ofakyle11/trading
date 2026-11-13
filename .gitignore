@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# Secrets and local runtime data (these live in %USERPROFILE%\TradingBotData, but never commit them)
+.env
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.log
+STOP
+dashboard_token.txt
+
+# Generated run reports
+reports/
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

@@ -1,0 +1,90 @@
+# X (Twitter) accounts for XFeedAgent.
+# WARNING: these handles were compiled from prior knowledge, NOT verified live.
+# Handles get renamed, suspended or impersonated. Before enabling the X feed,
+# run handle validation (XFeedAgent user lookup, requires an API key) and
+# review the result; remove anything that fails or resolves to the wrong account.
+wires:
+  - tree_news_feed
+  - WatcherGuru
+  - DeItaone
+  - tier10k
+  - WuBlockchain
+  - BitcoinMagazine
+  - CoinDesk
+  - Cointelegraph
+  - TheBlock__
+  - decryptmedia
+  - FirstSquawk
+  - unusual_whales
+  - zerohedge
+  - solidintel_x
+onchain:
+  - whale_alert
+  - lookonchain
+  - spotonchain
+  - EmberCN
+  - ai_9684xtpa
+  - OnchainLens
+  - arkham
+  - nansen_ai
+  - glassnode
+  - cryptoquant_com
+  - PeckShieldAlert
+  - CertiKAlert
+  - zachxbt
+  - hypurrdash
+exchanges:
+  - binance
+  - BinanceWallet
+  - coinbase
+  - CoinbaseAssets
+  - Bybit_Official
+  - okx
+  - krakenfx
+  - HyperliquidX
+  - Upbit_Official
+  - bitgetglobal
+  - kucoincom
+  - robinhoodapp
+  - Gate
+founders:
+  - cz_binance
+  - heyibinance
+  - brian_armstrong
+  - VitalikButerin
+  - saylor
+  - elonmusk
+  - aeyakovenko
+  - rajgokal
+  - jessepollak
+  - StaniKulechov
+  - haydenzadams
+  - justinsuntron
+  - paoloardoino
+  - jeff_yan_hl
+macro:
+  - federalreserve
+  - NickTimiraos
+  - KobeissiLetter
+  - Bloomberg
+  - Reuters
+  - WhiteHouse
+  - SECGov
+  - CFTC
+  - realDonaldTrump
+  - business
+  - markets
+traders:
+  - CryptoHayes
+  - HsakaTrades
+  - GCRClassic
+  - CryptoCred
+  - Pentosh1
+  - CryptoKaleo
+  - cobie
+  - DonAlt
+  - inversebrah
+  - blknoiz06
+  - ColdBloodShill
+  - Tree_of_Alpha
+  - Ansem

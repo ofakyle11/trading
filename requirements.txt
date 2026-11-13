@@ -1,0 +1,10 @@
+# Pure-Python stack: Smart App Control on this machine blocks unsigned compiled
+# extensions (numpy, pydantic_core), so the system avoids them on purpose.
+websockets>=14
+httpx>=0.27
+pyyaml>=6
+aiosqlite>=0.20
+feedparser>=6
+uvicorn>=0.30
+pytest>=8
+pytest-asyncio>=0.23
