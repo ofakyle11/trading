@@ -1,0 +1,22 @@
+[Unit]
+Description=Self-learning crypto paper-trading bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=bot
+WorkingDirectory=/opt/trading
+Environment=BOT_DATA_DIR=/var/lib/trading
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONUTF8=1
+# --duration 0 = no end time; learned state lives in /var/lib/trading/brain.sqlite and survives restarts
+ExecStart=/opt/trading/.venv/bin/python -m bot run --duration 0
+Restart=always
+RestartSec=15
+# SIGTERM -> the bot flattens positions and writes its report before exiting
+KillSignal=SIGTERM
+TimeoutStopSec=180
+
+[Install]
+WantedBy=multi-user.target

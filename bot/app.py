@@ -62,10 +62,14 @@ class SingleInstance:
         self.fh = None
 
     def acquire(self) -> bool:
-        import msvcrt
         self.fh = open(self.path, "a+")
         try:
-            msvcrt.locking(self.fh.fileno(), msvcrt.LK_NBLCK, 1)
+            if sys.platform == "win32":
+                import msvcrt
+                msvcrt.locking(self.fh.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self.fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
             return True
         except OSError:
             return False
@@ -450,6 +454,8 @@ class App:
         signal.signal(signal.SIGINT, handler)
         if hasattr(signal, "SIGBREAK"):
             signal.signal(signal.SIGBREAK, handler)
+        if sys.platform != "win32":
+            signal.signal(signal.SIGTERM, handler)   # systemd stop -> graceful flatten and report
         self._write_current("RUNNING")
         keep_awake(True)
         reason = "operator_stop"

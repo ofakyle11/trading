@@ -170,6 +170,11 @@ def load_dotenv(paths: list[Path]) -> dict[str, str]:
 
 
 def data_dir(cfg: Cfg) -> Path:
-    p = Path(cfg.run.data_dir)
+    """Runtime data folder. BOT_DATA_DIR overrides config; an unexpanded Windows-style
+    default (no USERPROFILE on Linux) falls back to ~/TradingBotData."""
+    raw = os.environ.get("BOT_DATA_DIR") or str(cfg.run.data_dir)
+    if "${" in raw or "$" in raw or (os.sep == "/" and "\\" in raw):
+        raw = str(Path.home() / "TradingBotData")
+    p = Path(raw)
     p.mkdir(parents=True, exist_ok=True)
     return p
